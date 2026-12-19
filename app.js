@@ -19,31 +19,6 @@ function dadosVazios(){
     config: {modo:'variada', semanas:4, inicio: proximaSegunda(), folgasJuntas:false}
   };
 }
-function dadosExemplo(){
-  const tM = {id:'tm', nome:'Manhã', entrada:'06:00', saida:'14:20', intervalo:60};
-  const tT = {id:'tt', nome:'Tarde', entrada:'13:40', saida:'22:00', intervalo:60};
-  const s = (id, nome, area, cor, nec) => ({id, nome, area, cor, necessidade: nec});
-  const f = (nome, setorId, turnoId, folgaPref=[]) => ({id:uid(), nome, setorId, turnoId, folgaPref});
-  return {
-    empresa: {nome:'Padaria Exemplo', diasAbertos:[true,true,true,true,true,true,true]},
-    turnos: [tM, tT],
-    setores: [
-      s('balcao','Balcão','Externa','#2563eb', {tm:[2,2,2,2,2,3,2], tt:[2,2,2,2,2,3,2]}),
-      s('caixa','Caixa','Externa','#0891b2', {tm:[1,1,1,1,1,1,1], tt:[1,1,1,1,1,1,1]}),
-      s('padaria','Padaria (produção)','Interna','#c2410c', {tm:[2,2,2,2,2,2,2], tt:[1,1,1,1,1,1,1]}),
-      s('confeitaria','Confeitaria','Interna','#a16207', {tm:[1,1,1,1,1,1,1]}),
-    ],
-    funcionarios: [
-      f('Ana','balcao','tm'), f('Bruna','balcao','tm'), f('Carla','balcao','tm'), f('Débora','balcao','tm'),
-      f('Eduarda','balcao','tt'), f('Fernanda','balcao','tt'), f('Gabi','balcao','tt'),
-      f('Helena','caixa','tm'), f('Isabela','caixa','tm'), f('Júlia','caixa','tt'), f('Larissa','caixa','tt'),
-      f('João','padaria','tm'), f('Marcos','padaria','tm',[2]), f('Pedro','padaria','tm'),
-      f('Rafael','padaria','tt'), f('Lucas','padaria','tt'), f('Sandra','confeitaria','tm'), f('Tiago','confeitaria','tm'),
-    ],
-    config: {modo:'variada', semanas:4, inicio: proximaSegunda(), folgasJuntas:false}
-  };
-}
-
 /* ================== Backend: demonstração (local) e real (Supabase) ================== */
 const ehDemo = !CONFIG.SUPABASE_URL;
 const sb = (!ehDemo && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
@@ -142,7 +117,7 @@ const apiReal = {
 const api = ehDemo ? apiDemo : apiReal;
 
 /* ================== Estado ================== */
-const state = {usuario:null, perfil:null, dados:null, escala:null, aba:'empresa', desatualizada:false};
+const state = {usuario:null, perfil:null, dados:null, escala:null, aba:'empresa', desatualizada:false, dia:{}};
 const D = () => state.dados;
 const turno = id => acharTurno(D(), id);
 const setor = id => acharSetor(D(), id);
@@ -255,7 +230,24 @@ function delTurno(id){
   if (D().funcionarios.some(f => f.turnoId === id) && !confirm('Tem funcionário nesse turno. Excluir mesmo assim?')) return;
   D().turnos = D().turnos.filter(t => t.id !== id); D().setores.forEach(s => delete s.necessidade[id]); mudou();
 }
-function addSetor(){ D().setores.push({id:uid(), nome:'Novo setor', area:'Externa', cor:CORES[D().setores.length % CORES.length], necessidade:{}}); mudou(); }
+const SUGESTOES_SETOR = [
+  ['Atendimento','Externa'], ['Balcão','Externa'], ['Caixa','Externa'], ['Vendas','Externa'], ['Entregas','Externa'],
+  ['Cozinha','Interna'], ['Produção','Interna'], ['Estoque','Interna'], ['Limpeza','Interna'], ['Escritório','Interna'],
+];
+function addSetor(nome = 'Novo setor', area = 'Externa'){
+  const d = D(), necessidade = {};
+  // Já começa pedindo 1 pessoa por dia aberto no primeiro turno, pra facilitar
+  if (nome !== 'Novo setor' && d.turnos[0]) necessidade[d.turnos[0].id] = d.empresa.diasAbertos.map(a => a ? 1 : 0);
+  d.setores.push({id:uid(), nome, area, cor:CORES[d.setores.length % CORES.length], necessidade});
+  mudou();
+  if (nome === 'Novo setor') setTimeout(() => { const i = document.querySelectorAll('.setor-card .f-nome input'); const el = i[i.length-1]; if (el){ el.focus(); el.select(); } }, 50);
+}
+function igualTodos(sid, tid){
+  const s = setor(sid), n = s.necessidade[tid] || [0,0,0,0,0,0,0];
+  const base = n.find((x, i) => D().empresa.diasAbertos[i] && x > 0) || 1;
+  s.necessidade[tid] = D().empresa.diasAbertos.map(a => a ? base : 0); mudou();
+}
+function verDia(w, d){ state.dia[w] = d; render(); }
 function setSetor(id, k, v){ setor(id)[k] = v; mudou(); }
 function delSetor(id){
   if (D().funcionarios.some(f => f.setorId === id) && !confirm('Tem funcionário nesse setor. Excluir mesmo assim?')) return;
@@ -276,11 +268,7 @@ function togglePref(id, d){
   mudou();
 }
 function delFunc(id){ D().funcionarios = D().funcionarios.filter(f => f.id !== id); mudou(); }
-function carregarExemplo(){
-  if (!confirm('Substituir seus dados pelo exemplo de uma padaria?' + (ehPro() ? '' : '\n\nAtenção: se você gerar a escala com o exemplo, vai usar a sua semana grátis nele.'))) return;
-  state.dados = dadosExemplo(); mudou();
-}
-function zerar(){ if (!confirm('Apagar todos os funcionários, setores e turnos?')) return; state.dados = dadosVazios(); mudou(); }
+function zerar(){ if (!confirm('Apagar todos os funcionários, setores e turnos da sua empresa?')) return; state.dados = dadosVazios(); mudou(); }
 
 /* ================== Gerar e editar escala ================== */
 async function acaoGerar(){
@@ -395,13 +383,40 @@ function baixarImagem(w){
     y += RH;
   }
   c.textAlign = 'left'; c.fillStyle = '#9a928c'; c.font = '12px Segoe UI, Arial'; c.fillText('Gerado com EscalaPronta', M, H - 22);
-  const a = document.createElement('a');
-  a.href = cv.toDataURL('image/png'); a.download = `escala-semana-${w+1}-${sem.dias[0]}.png`;
-  document.body.appendChild(a); a.click(); a.remove();
-  toast('Imagem baixada');
+  const nome = `escala-semana-${w+1}-${sem.dias[0]}.png`;
+  cv.toBlob(async blob => {
+    // No celular: abre o "Compartilhar" do aparelho (WhatsApp etc.). No computador: baixa o arquivo.
+    try {
+      const arq = new File([blob], nome, {type:'image/png'});
+      if (ehCelular() && navigator.canShare && navigator.canShare({files:[arq]})){
+        await navigator.share({files:[arq], title:`Escala — ${ed.empresa.nome || 'Equipe'}`});
+        return;
+      }
+    } catch(e){ if (e && e.name === 'AbortError') return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Imagem baixada');
+  }, 'image/png');
 }
+function ehCelular(){ return window.matchMedia('(max-width:760px), (pointer:coarse)').matches; }
+
 
 /* ================== Telas ================== */
+const ICONE_LIXO = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+const corDe = nome => CORES[[...String(nome)].reduce((a, c) => a + c.charCodeAt(0), 0) % CORES.length];
+
+function progresso(){
+  const d = D();
+  return [
+    !!d.empresa.nome && d.empresa.diasAbertos.some(Boolean),
+    d.setores.length > 0 && d.setores.some(s => Object.values(s.necessidade).some(n => n.some(x => x > 0))),
+    d.funcionarios.length > 0,
+    !!state.escala,
+  ];
+}
+
 function render(){
   if (!state.dados) return;
   document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === state.aba));
@@ -409,117 +424,143 @@ function render(){
   $('#nome-empresa-topo').textContent = D().empresa.nome || (ehDemo ? 'Modo demonstração' : state.usuario?.email || '');
   const chip = $('#chip-plano'), pro = ehPro();
   chip.className = pro ? 'pro' : '';
-  chip.textContent = pro ? '⭐ PRO até ' + ddmm(new Date(state.perfil.pro_ate)) : 'Plano grátis';
+  chip.textContent = pro ? '⭐ PRO até ' + ddmm(new Date(state.perfil.pro_ate)) : 'Grátis';
   chip.title = state.usuario?.email || '';
+  chip.onclick = pro ? null : () => abrirModalPro();
+  chip.style.cursor = pro ? '' : 'pointer';
   $('#btn-assinar').hidden = pro;
   ({empresa:telaEmpresa, setores:telaSetores, funcionarios:telaFuncionarios, escala:telaEscala})[state.aba]();
 }
 
 function telaEmpresa(){
-  const e = D().empresa;
+  const e = D().empresa, p = progresso();
+  const atual = p.indexOf(false);
+  const passos = [
+    ['empresa', 'Empresa', 'Nome e dias'],
+    ['setores', 'Setores', 'Turnos e vagas'],
+    ['funcionarios', 'Equipe', 'Funcionários'],
+    ['escala', 'Escala', 'Gerar e enviar'],
+  ];
   $('#aba-empresa').innerHTML = `
   <div class="card">
+    <h2>${e.nome ? 'Olá, ' + safe(e.nome) + '!' : 'Bem-vindo ao EscalaPronta 👋'}</h2>
+    <p class="dica">Siga os 4 passos. Tudo fica salvo na sua conta automaticamente.</p>
+    <div class="passos">${passos.map(([aba, t, sub], i) => `
+      <button class="passo ${p[i] ? 'feito' : ''} ${i === atual ? 'atual' : ''}" onclick="irAba('${aba}')">
+        <span class="num">${p[i] ? '✓' : i + 1}</span>${t}<small>${sub}</small></button>`).join('')}</div>
+  </div>
+  <div class="card">
     <h2>Sua empresa</h2>
-    <p class="dica">Cadastre o comércio, os dias que ele abre, os setores e os funcionários. O EscalaPronta sorteia as folgas respeitando quantas pessoas cada setor precisa por dia. Tudo fica salvo na sua conta.</p>
-    <div class="linha"><label style="flex:1;min-width:240px">Nome do estabelecimento
-      <input value="${safe(e.nome)}" placeholder="Ex.: Padaria Pão Quente" onchange="setEmpresa('nome', this.value)"></label></div>
+    <div class="grade-campos"><label>Nome do estabelecimento
+      <input value="${safe(e.nome)}" placeholder="Ex.: Mercado Bom Preço" autocomplete="organization" onchange="setEmpresa('nome', this.value.trim())"></label></div>
     <label style="margin-top:16px">Dias em que abre</label>
-    <div class="dias">${DIAS.map((d,i)=>`<label class="dia-chip"><input type="checkbox" ${e.diasAbertos[i]?'checked':''} onchange="setDiaAberto(${i}, this.checked)">${d}</label>`).join('')}</div>
-    <div class="botoes">
-      <button class="primario" onclick="irAba('setores')">Próximo: setores e turnos →</button>
-      <button onclick="carregarExemplo()">🥖 Ver um exemplo de padaria</button>
-      <button class="perigo" onclick="zerar()">Começar do zero</button>
-    </div>
+    <div class="dias">${DIAS.map((d,i)=>`<label class="chip-dia"><input type="checkbox" ${e.diasAbertos[i]?'checked':''} onchange="setDiaAberto(${i}, this.checked)"><span>${d}</span></label>`).join('')}</div>
+    <div class="botoes"><button class="primario grande largo" onclick="irAba('setores')">Próximo: setores e turnos →</button></div>
   </div>
   <div class="card">
     <h3>Regras que o EscalaPronta confere</h3>
     <div class="regras">
       <div><b>2 folgas por semana</b>Escala 5x2, como manda o fim da 6x1 (EC 141/2026). Dia em que a loja fecha conta como folga.</div>
       <div><b>Até ${LIMITE_SEMANAL}h por semana e 8h por dia</b>Limite em vigor desde 16/12/2026. Cai para 40h em 16/12/2027.</div>
-      <div><b>Folga no domingo</b>No modo variado, o domingo entra em rodízio para cada um folgar ao menos 1 a cada 3 semanas.</div>
+      <div><b>Folga no domingo</b>No modo variado, o domingo entra em rodízio: cada um folga ao menos 1 a cada 3 semanas.</div>
       <div><b>Cobertura mínima</b>Nenhum setor fica com menos gente do que você definiu para cada dia e turno.</div>
     </div>
     <p class="dica">O EscalaPronta sugere a escala e aponta problemas. A conferência final é da empresa ou do contador, porque cada categoria tem sua convenção coletiva.</p>
-  </div>`;
+  </div>
+  <p class="centro"><button class="link" onclick="zerar()">Apagar todos os dados da empresa</button></p>`;
 }
 
 function telaSetores(){
   const d = D();
-  const linhaTurno = t => `<tr>
-    <td><input value="${safe(t.nome)}" onchange="setTurno('${t.id}','nome',this.value)" style="width:130px"></td>
-    <td><input type="time" value="${t.entrada}" onchange="setTurno('${t.id}','entrada',this.value)"></td>
-    <td><input type="time" value="${t.saida}" onchange="setTurno('${t.id}','saida',this.value)"></td>
-    <td><input type="number" min="0" step="15" value="${t.intervalo}" onchange="setTurno('${t.id}','intervalo',this.value)"> min</td>
-    <td><b style="color:${horasTurno(t)>LIMITE_DIARIO+0.01?'var(--ruim)':'inherit'}">${fmtH(horasTurno(t))}</b> <small style="color:var(--tx2)">(${fmtH(horasTurno(t)*5)}/sem)</small></td>
-    <td><button class="peq perigo" onclick="delTurno('${t.id}')">Excluir</button></td></tr>`;
-  const blocoSetor = s => `<div class="card">
+  const turnoItem = t => {
+    const h = horasTurno(t);
+    return `<div class="turno-item">
+      <label class="f-nome">Nome do turno<input value="${safe(t.nome)}" onchange="setTurno('${t.id}','nome',this.value)"></label>
+      <label class="f-ent">Entrada<input type="time" value="${t.entrada}" onchange="setTurno('${t.id}','entrada',this.value)"></label>
+      <label class="f-sai">Saída<input type="time" value="${t.saida}" onchange="setTurno('${t.id}','saida',this.value)"></label>
+      <label class="f-int">Intervalo (min)<input type="number" inputmode="numeric" min="0" step="15" value="${t.intervalo}" onchange="setTurno('${t.id}','intervalo',this.value)"></label>
+      <div class="horas-info"><b class="${h>LIMITE_DIARIO+0.01?'ruim':''}">${fmtH(h)}</b> por dia</div>
+      <button class="icone" title="Excluir turno" onclick="delTurno('${t.id}')">${ICONE_LIXO}</button>
+    </div>`;
+  };
+  const setorCard = s => `<div class="card setor-card" style="--cor:${s.cor}">
     <div class="setor-topo">
-      <label>Nome do setor<input value="${safe(s.nome)}" onchange="setSetor('${s.id}','nome',this.value)"></label>
-      <label>Área<select onchange="setSetor('${s.id}','area',this.value)">
-        <option ${s.area==='Externa'?'selected':''}>Externa</option><option ${s.area==='Interna'?'selected':''}>Interna</option></select></label>
-      <label>Cor<input type="color" value="${s.cor}" onchange="setSetor('${s.id}','cor',this.value)" style="width:52px;padding:2px"></label>
-      <button class="peq perigo" onclick="delSetor('${s.id}')" style="margin-left:auto">Excluir setor</button>
+      <label class="f-nome">Nome do setor<input value="${safe(s.nome)}" onchange="setSetor('${s.id}','nome',this.value)"></label>
+      <div class="area-seg">
+        <button class="${s.area==='Externa'?'ativa':''}" onclick="setSetor('${s.id}','area','Externa')">Área externa</button>
+        <button class="${s.area==='Interna'?'ativa':''}" onclick="setSetor('${s.id}','area','Interna')">Área interna</button>
+      </div>
+      <label class="f-cor" title="Cor do setor"><input type="color" value="${s.cor}" onchange="setSetor('${s.id}','cor',this.value)"></label>
+      <button class="icone" title="Excluir setor" onclick="delSetor('${s.id}')">${ICONE_LIXO}</button>
     </div>
-    <p class="dica" style="margin-bottom:8px">Quantas pessoas o setor precisa trabalhando em cada dia e turno (0 = o turno não existe nesse setor).</p>
-    <div class="tabela-wrap"><table class="tab-simples nec">
-      <tr><th>Turno</th>${DIAS.map((x,i)=>`<th style="${d.empresa.diasAbertos[i]?'':'opacity:.35'}">${x}</th>`).join('')}</tr>
-      ${d.turnos.map(t => `<tr><td><b>${safe(t.nome)}</b></td>${DIAS.map((_,i)=>`<td><input type="number" min="0" value="${(s.necessidade[t.id]||[])[i]||0}" ${d.empresa.diasAbertos[i]?'':'disabled'} onchange="setNec('${s.id}','${t.id}',${i},this.value)"></td>`).join('')}</tr>`).join('')}
-    </table></div>
+    <p class="dica" style="margin:0 0 4px">Quantas pessoas precisam estar trabalhando em cada dia (0 = esse turno não existe no setor):</p>
+    ${d.turnos.map(t => `<div class="nec-bloco">
+      <div class="nec-titulo">${safe(t.nome)} <small>${t.entrada}–${t.saida}</small>
+        <button class="link" onclick="igualTodos('${s.id}','${t.id}')">igual todos os dias</button></div>
+      <div class="nec-grade">${DIAS.map((x,i)=>`<label class="nec-cel ${d.empresa.diasAbertos[i]?'':'fechado'}">${x}
+        <input type="number" inputmode="numeric" min="0" value="${(s.necessidade[t.id]||[])[i]||0}" ${d.empresa.diasAbertos[i]?'':'disabled'} onfocus="this.select()" onchange="setNec('${s.id}','${t.id}',${i},this.value)"></label>`).join('')}</div>
+    </div>`).join('')}
   </div>`;
+  const nomes = d.setores.map(s => s.nome.toLowerCase());
+  const sugestoes = SUGESTOES_SETOR.filter(([n]) => !nomes.includes(n.toLowerCase()));
   $('#aba-setores').innerHTML = `
   <div class="card">
-    <h2>Turnos</h2>
-    <p class="dica">Horário de cada turno. As horas por dia já descontam o intervalo.</p>
-    <div class="tabela-wrap"><table class="tab-simples"><tr><th>Turno</th><th>Entrada</th><th>Saída</th><th>Intervalo</th><th>Horas/dia</th><th></th></tr>
-    ${d.turnos.map(linhaTurno).join('')}</table></div>
-    <div class="botoes"><button onclick="addTurno()">+ Adicionar turno</button></div>
+    <div class="card-topo"><h2>Turnos</h2><button class="suave peq" onclick="addTurno()">+ Turno</button></div>
+    <div class="lista">${d.turnos.map(turnoItem).join('') || '<div class="vazio">Adicione pelo menos um turno.</div>'}</div>
+    <p class="dica">As horas por dia já descontam o intervalo.</p>
   </div>
-  <h2 style="margin:22px 4px 10px">Setores</h2>
-  ${d.setores.map(blocoSetor).join('') || '<div class="card vazio">Nenhum setor ainda. Exemplo: Balcão e Caixa (área externa), Padaria (área interna).</div>'}
-  <div class="botoes"><button onclick="addSetor()">+ Adicionar setor</button><button class="primario" onclick="irAba('funcionarios')">Próximo: funcionários →</button></div>`;
+  <div class="sec-topo"><h2>Setores</h2><button class="suave peq" onclick="addSetor()">+ Setor</button></div>
+  ${d.setores.map(setorCard).join('') || `<div class="card vazio"><div class="grande-icone">🏪</div><b>Quais setores sua empresa tem?</b><br>Toque nas sugestões abaixo ou crie o seu.</div>`}
+  ${sugestoes.length ? `<div class="card"><h3>Adicionar rápido</h3>
+    <div class="sugestoes">${sugestoes.map(([n,a]) => `<button onclick="addSetor('${n}','${a}')">+ ${n}</button>`).join('')}</div></div>` : ''}
+  ${d.setores.length ? `<div class="botoes"><button class="primario grande largo" onclick="irAba('funcionarios')">Próximo: equipe →</button></div>` : ''}`;
 }
 
 function telaFuncionarios(){
   const d = D();
-  const optsSetor = sel => d.setores.map(s => `<option value="${s.id}" ${s.id===sel?'selected':''}>${safe(s.nome)} (${s.area})</option>`).join('');
-  const optsTurno = sel => d.turnos.map(t => `<option value="${t.id}" ${t.id===sel?'selected':''}>${safe(t.nome)}</option>`).join('');
-  const g = grupos(d);
-  const resumo = [];
+  if (!d.setores.length || !d.turnos.length){
+    $('#aba-funcionarios').innerHTML = `<div class="card vazio"><div class="grande-icone">🧩</div><b>Primeiro crie os setores e turnos.</b><br>Assim você escolhe onde cada pessoa trabalha.
+      <div class="botoes" style="justify-content:center"><button class="primario" onclick="irAba('setores')">Ir para setores</button></div></div>`;
+    return;
+  }
+  const optsSetor = sel => d.setores.map(s => `<option value="${s.id}" ${s.id===sel?'selected':''}>${safe(s.nome)}</option>`).join('');
+  const optsTurno = sel => d.turnos.map(t => `<option value="${t.id}" ${t.id===sel?'selected':''}>${safe(t.nome)} (${t.entrada}–${t.saida})</option>`).join('');
+  const g = grupos(d), resumo = [];
   d.setores.forEach(s => d.turnos.forEach(t => {
     const nec = s.necessidade[t.id]; const temNec = nec && nec.some(n => n > 0);
     const n = (g[s.id+'|'+t.id] || []).length;
     if (!temNec && !n) return;
     const min = minimoPessoas(d, nec), ok = n >= min;
-    resumo.push(`<span class="${ok?'chip-ok':'chip-ruim'}">${safe(s.nome)} · ${safe(t.nome)}: ${n} de no mínimo ${min} ${ok?'✓':'⚠'}</span>`);
+    resumo.push(`<span class="${ok?'chip-ok':'chip-ruim'}">${ok?'✓':'⚠'} ${safe(s.nome)} · ${safe(t.nome)}: ${n}/${min}</span>`);
   }));
-  const linha = f => `<tr>
-    <td><input value="${safe(f.nome)}" onchange="setFunc('${f.id}','nome',this.value)" style="width:150px"></td>
-    <td><select onchange="setFunc('${f.id}','setorId',this.value)">${setor(f.setorId)?'':'<option>—</option>'}${optsSetor(f.setorId)}</select></td>
-    <td><select onchange="setFunc('${f.id}','turnoId',this.value)">${turno(f.turnoId)?'':'<option>—</option>'}${optsTurno(f.turnoId)}</select></td>
-    <td><div style="display:flex;gap:3px;flex-wrap:wrap">${DIAS.map((x,i)=>`<button class="peq" style="${(f.folgaPref||[]).includes(i)?'background:var(--folga);border-color:var(--pri);color:var(--pri2);font-weight:700':''}" onclick="togglePref('${f.id}',${i})">${x}</button>`).join('')}</div></td>
-    <td><button class="peq perigo" onclick="delFunc('${f.id}')">Excluir</button></td></tr>`;
-  const chaveOrd = f => [setor(f.setorId)?.area || 'z', setor(f.setorId)?.nome || '', turno(f.turnoId)?.nome || ''].join('|');
+  const item = f => `<div class="func-item">
+    <div class="avatar" style="background:${corDe(f.nome)}">${safe((f.nome[0] || '?').toUpperCase())}</div>
+    <label class="f-nome"><input value="${safe(f.nome)}" aria-label="Nome" onchange="setFunc('${f.id}','nome',this.value)"></label>
+    <label class="f-setor"><select aria-label="Setor" onchange="setFunc('${f.id}','setorId',this.value)">${setor(f.setorId)?'':'<option>— escolha —</option>'}${optsSetor(f.setorId)}</select></label>
+    <label class="f-turno"><select aria-label="Turno" onchange="setFunc('${f.id}','turnoId',this.value)">${turno(f.turnoId)?'':'<option>— escolha —</option>'}${d.turnos.map(t => `<option value="${t.id}" ${t.id===f.turnoId?'selected':''}>${safe(t.nome)}</option>`).join('')}</select></label>
+    <div class="f-pref"><span class="rotulo-mini">Folga preferida</span><div class="pref-mini">${DIAS.map((x,i)=>`<button class="${(f.folgaPref||[]).includes(i)?'on':''}" title="Folga preferida: ${DIAS_LONGOS[i]}" onclick="togglePref('${f.id}',${i})">${x}</button>`).join('')}</div></div>
+    <button class="icone" title="Excluir" onclick="delFunc('${f.id}')">${ICONE_LIXO}</button>
+  </div>`;
+  const chaveOrd = f => [setor(f.setorId)?.area || 'z', setor(f.setorId)?.nome || '', turno(f.turnoId)?.nome || '', f.nome].join('|');
   const ordenados = d.funcionarios.slice().sort((a,b) => chaveOrd(a).localeCompare(chaveOrd(b)));
-  $('#aba-funcionarios').innerHTML = d.setores.length && d.turnos.length ? `
+  $('#aba-funcionarios').innerHTML = `
   <div class="card">
     <h2>Adicionar funcionário</h2>
-    <div class="linha">
-      <label>Nome<input id="nf-nome" placeholder="Ex.: Maria" onkeydown="if(event.key==='Enter')addFunc()"></label>
+    <div class="grade-campos">
+      <label>Nome<input id="nf-nome" placeholder="Ex.: Maria" autocomplete="off" enterkeyhint="done" onkeydown="if(event.key==='Enter')addFunc()"></label>
       <label>Setor<select id="nf-setor">${optsSetor()}</select></label>
       <label>Turno<select id="nf-turno">${optsTurno()}</select></label>
-      <button class="primario" onclick="addFunc()">+ Adicionar</button>
     </div>
     <label style="margin-top:12px">Folga preferida (opcional)</label>
-    <div class="dias">${DIAS.map((x,i)=>`<label class="dia-chip"><input type="checkbox" class="nf-pref" value="${i}">${x}</label>`).join('')}</div>
+    <div class="dias">${DIAS.map((x,i)=>`<label class="chip-dia pref"><input type="checkbox" class="nf-pref" value="${i}"><span>${x}</span></label>`).join('')}</div>
+    <div class="botoes"><button class="primario grande largo" onclick="addFunc()">+ Adicionar à equipe</button></div>
   </div>
   <div class="card">
-    <h2>Equipe (${d.funcionarios.length})</h2>
-    <p class="dica">Para cada setor e turno, o EscalaPronta calcula quantas pessoas são necessárias para dar 2 folgas a todos sem deixar o setor descoberto.</p>
-    <div class="resumo-grupos">${resumo.join('') || '<span>Defina a necessidade de pessoas na aba Setores.</span>'}</div>
-    <div class="tabela-wrap" style="margin-top:12px"><table class="tab-simples"><tr><th>Nome</th><th>Setor</th><th>Turno</th><th>Folga preferida</th><th></th></tr>
-      ${ordenados.map(linha).join('') || '<tr><td colspan="5" class="vazio">Ninguém cadastrado ainda.</td></tr>'}</table></div>
-    <div class="botoes"><button class="primario" onclick="irAba('escala')">Próximo: gerar escala →</button></div>
-  </div>` : `<div class="card vazio">Cadastre pelo menos um turno e um setor antes.<div class="botoes" style="justify-content:center"><button class="primario" onclick="irAba('setores')">Ir para setores e turnos</button></div></div>`;
+    <div class="card-topo"><h2>Equipe (${d.funcionarios.length})</h2></div>
+    ${resumo.length ? `<p class="dica" style="margin:0">Pessoas cadastradas / mínimo para dar 2 folgas a todos sem deixar o setor descoberto:</p><div class="resumo-grupos">${resumo.join('')}</div>` : ''}
+    <div style="margin-top:8px">${ordenados.map(item).join('') || '<div class="vazio">Ninguém cadastrado ainda.</div>'}</div>
+  </div>
+  ${d.funcionarios.length ? `<div class="botoes"><button class="primario grande largo" onclick="irAba('escala')">Próximo: gerar escala →</button></div>` : ''}`;
 }
 
 function tabelaSemana(esc, w, editavel){
@@ -548,57 +589,93 @@ function tabelaSemana(esc, w, editavel){
   return h + `</tbody></table></div>`;
 }
 
+// Visão do celular: um dia por vez, agrupado por setor
+function diasSemana(esc, w, editavel){
+  const ed = esc.dados, sem = esc.semanas[w], aberto = ed.empresa.diasAbertos;
+  const linhas = linhasDaSemana(ed);
+  const grupos_ = linhas.filter(l => l.tipo === 'grupo').map(gr => {
+    const emps = ed.funcionarios.filter(f => f.setorId === gr.s.id && f.turnoId === gr.t.id);
+    return {...gr, emps, nec: gr.s.necessidade[gr.t.id] || []};
+  });
+  const falta = d => aberto[d] && grupos_.some(g => g.emps.filter(f => sem.grid[f.id] && !sem.grid[f.id][d]).length < (Number(g.nec[d]) || 0));
+  const hoje = iso(new Date());
+  let d = state.dia[w];
+  if (d === undefined){ const i = sem.dias.indexOf(hoje); d = i >= 0 ? i : 0; }
+  let h = `<div class="dia-chips">${sem.dias.map((x, i) => `<button class="${i===d?'ativa':''} ${aberto[i]?'':'fechado'} ${falta(i)?'tem-falta':''}" onclick="verDia(${w},${i})">${DIAS[i]}<b>${parseIso(x).getDate()}</b></button>`).join('')}</div>`;
+  if (!aberto[d]) return h + `<div class="fechado-dia">🔒 Fechado na ${DIAS_LONGOS[d].toLowerCase()}</div>`;
+  let areaAtual = '';
+  for (const g of grupos_){
+    if (g.s.area !== areaAtual){ areaAtual = g.s.area; h += `<div class="area-titulo">Área ${areaAtual.toLowerCase()}</div>`; }
+    const n = Number(g.nec[d]) || 0;
+    const trab = g.emps.filter(f => sem.grid[f.id] && !sem.grid[f.id][d]);
+    const ordem = [...trab, ...g.emps.filter(f => !trab.includes(f))];
+    h += `<div class="grupo-dia"><div class="grupo-dia-topo"><div><b><span class="bolinha" style="background:${g.s.cor}"></span>${safe(g.s.nome)}</b><small>${safe(g.t.nome)} · ${g.t.entrada}–${g.t.saida}</small></div>
+      ${n ? `<span class="cob-badge ${trab.length<n?'falta':'ok'}">${trab.length}/${n} ${trab.length<n?'faltando':'ok'}</span>` : ''}</div>
+      ${ordem.map(f => { const off = sem.grid[f.id] && sem.grid[f.id][d];
+        return `<div class="pessoa" ${editavel?`onclick="alternar(${w},'${f.id}',${d})"`:''}><span>${safe(f.nome)}</span><span class="estado ${off?'folga':'trab'}">${off?'FOLGA':'Trabalha'}</span></div>`; }).join('')}
+    </div>`;
+  }
+  return h;
+}
+
 function telaEscala(){
-  const c = D().config, esc = state.escala, pro = ehPro(), usou = state.perfil.semana_gratis_usada;
-  const cad = pro ? '' : ' <span class="cadeado">🔒 PRO</span>';
+  const d = D(), c = d.config, esc = state.escala, pro = ehPro(), usou = state.perfil.semana_gratis_usada;
+  if (!d.funcionarios.length && !esc){
+    $('#aba-escala').innerHTML = `<div class="card vazio"><div class="grande-icone">📅</div><b>Cadastre sua equipe primeiro.</b><br>Depois é só um toque pra gerar a escala.
+      <div class="botoes" style="justify-content:center"><button class="primario" onclick="irAba('${d.setores.length ? 'funcionarios' : 'setores'}')">Continuar cadastro</button></div></div>`;
+    return;
+  }
+  const cad = pro ? '' : ' <span class="cadeado">PRO</span>';
   let botaoGerar;
-  if (pro) botaoGerar = `<button class="primario" id="btn-gerar" onclick="acaoGerar()">${esc ? '🎲 Gerar de novo' : '⚡ Gerar escala'}</button>`;
-  else if (!usou) botaoGerar = `<button class="primario" id="btn-gerar" onclick="acaoGerar()">⚡ Gerar minha semana grátis</button>`;
-  else botaoGerar = `<button class="primario" onclick="abrirModalPro('Você já usou sua semana grátis.')">⭐ Gerar nova escala com o Pro</button>`;
+  if (pro) botaoGerar = `<button class="primario grande" id="btn-gerar" onclick="acaoGerar()">${esc ? '🎲 Gerar de novo' : '⚡ Gerar escala'}</button>`;
+  else if (!usou) botaoGerar = `<button class="primario grande" id="btn-gerar" onclick="acaoGerar()">⚡ Gerar minha semana grátis</button>`;
+  else botaoGerar = `<button class="primario grande" onclick="abrirModalPro('Você já usou sua semana grátis.')">⭐ Gerar nova escala com o Pro</button>`;
 
   let html = `<div class="card nao-imprime">
     <h2>Escala</h2>
-    <div class="linha">
-      <label>Tipo de escala<select onchange="setCfg('modo', this.value)">
-        <option value="variada" ${c.modo==='variada'?'selected':''}>Variada: sorteio com rodízio</option>
+    <div class="controles">
+      <label class="c-modo">Tipo de escala<select onchange="setCfg('modo', this.value)">
+        <option value="variada" ${c.modo==='variada'?'selected':''}>Variada: folgas sorteadas com rodízio</option>
         <option value="fixa" ${c.modo==='fixa'?'selected':''}>Fixa: mesmas folgas toda semana</option></select></label>
-      <label>Semana começando em<input type="date" value="${c.inicio}" onchange="setCfg('inicio', this.value)"></label>
-      <label>Quantas semanas${cad}${pro
-        ? `<input type="number" min="1" max="${MAX_SEMANAS}" value="${c.semanas}" onchange="setCfg('semanas', clamp(parseInt(this.value),1,${MAX_SEMANAS}))">`
+      <label>Começa na semana de<input type="date" value="${c.inicio}" onchange="setCfg('inicio', this.value)"></label>
+      <label><span>Semanas${cad}</span>${pro
+        ? `<input type="number" inputmode="numeric" min="1" max="${MAX_SEMANAS}" value="${c.semanas}" onchange="setCfg('semanas', clamp(parseInt(this.value),1,${MAX_SEMANAS}))">`
         : `<input type="number" value="1" disabled title="No plano grátis é 1 semana">`}</label>
-      <label class="check"><input type="checkbox" ${c.folgasJuntas?'checked':''} onchange="setCfg('folgasJuntas', this.checked)">Tentar juntar as 2 folgas</label>
     </div>
-    <div class="botoes">
-      ${botaoGerar}
-      ${esc ? `<button class="${pro?'':'trancado'}" onclick="imprimir()">🖨️ Imprimir / PDF${cad}</button><button class="${pro?'':'trancado'}" onclick="copiarWhats()">💬 Texto pro WhatsApp${cad}</button>` : ''}
-    </div>
-    ${!pro && !usou ? `<div class="aviso-caixa">🎁 <b>Você tem 1 semana grátis.</b> Ela só pode ser gerada uma vez, então confira funcionários, setores e turnos antes de gerar.</div>` : ''}
-    ${pro ? `<div class="ok-caixa">⭐ Você é Pro até ${ddmm(new Date(state.perfil.pro_ate))}: gere quantas escalas quiser, de até ${MAX_SEMANAS} semanas.</div>` : ''}
-    ${state.desatualizada ? `<div class="aviso-caixa">✏️ Você mudou os dados depois de gerar esta escala. ${pro ? 'Clique em <b>Gerar de novo</b> para atualizar.' : 'Para gerar de novo com os dados novos, assine o Pro.'}</div>` : ''}
-    <p class="dica">${c.modo==='variada' ? 'Variada: as folgas são sorteadas a cada semana, com rodízio do domingo.' : 'Fixa: as folgas se repetem todas as semanas. A folga preferida é respeitada quando dá.'} Clique em qualquer dia da tabela para trocar trabalho ↔ folga na mão.</p>
+    <label class="chip-linha" style="flex-direction:row;align-items:center;gap:10px;margin-top:14px;color:var(--tx);font-weight:500;font-size:14px"><input type="checkbox" ${c.folgasJuntas?'checked':''} onchange="setCfg('folgasJuntas', this.checked)">Tentar juntar as 2 folgas</label>
+    <div class="botoes">${botaoGerar}</div>
+    ${!pro && !usou ? `<div class="aviso-caixa">🎁 <b>Você tem 1 semana grátis.</b> Ela só pode ser gerada uma vez, então confira a equipe antes.</div>` : ''}
+    ${pro ? `<div class="ok-caixa">⭐ Pro até ${ddmm(new Date(state.perfil.pro_ate))}: gere quantas escalas quiser, de até ${MAX_SEMANAS} semanas.</div>` : ''}
+    ${state.desatualizada ? `<div class="aviso-caixa">✏️ Você mudou os dados depois de gerar esta escala. ${pro ? 'Toque em <b>Gerar de novo</b> para atualizar.' : 'Para gerar de novo com os dados novos, assine o Pro.'}</div>` : ''}
   </div>`;
 
   if (!esc){
-    html += `<div class="card vazio">${pro || !usou ? 'Clique em <b>Gerar</b> para fazer o sorteio das folgas.' : 'Nenhuma escala salva.'}</div>`;
+    html += `<div class="card vazio"><div class="grande-icone">✨</div>${pro || !usou ? 'Toque em <b>Gerar</b> para sortear as folgas.' : 'Nenhuma escala salva.'}</div>`;
     $('#aba-escala').innerHTML = html; return;
   }
   const alertas = validar(esc.dados, esc);
-  html += `<div class="card nao-imprime"><h3>Conferência</h3><ul class="alertas">${
-    alertas.length ? alertas.map(a => `<li class="${a.tipo}">${a.tipo==='erro'?'⛔':'⚠️'} ${safe(a.txt)}</li>`).join('')
-                   : '<li class="tudo-ok">✅ Tudo certo: todos com 2 folgas, setores cobertos e dentro do limite de horas.</li>'
-  }</ul></div>`;
+  const erros = alertas.filter(a => a.tipo === 'erro').length;
+  html += `<div class="card nao-imprime">${alertas.length
+    ? `<details class="conferencia" ${alertas.length <= 3 ? 'open' : ''}><summary>Conferência <span class="selo-conf ${erros?'chip-ruim':'chip-ok'}" style="background:${erros?'var(--ruimbg)':'var(--avisobg)'};color:${erros?'var(--ruim)':'var(--aviso)'}">${alertas.length} ${alertas.length>1?'pontos':'ponto'} para ver ▾</span></summary>
+       <ul class="alertas">${alertas.map(a => `<li class="${a.tipo}">${a.tipo==='erro'?'⛔':'⚠️'} ${safe(a.txt)}</li>`).join('')}</ul></details>`
+    : `<ul class="alertas" style="margin:0"><li class="tudo-ok" style="margin:0">✅ Tudo certo: todos com 2 folgas, setores cobertos e dentro do limite de horas.</li></ul>`}</div>`;
   const ed = esc.dados;
   esc.semanas.forEach((sem, w) => {
-    html += `<div class="card semana"><div class="sem-topo"><h3>${safe(ed.empresa.nome || 'Escala')} · Semana ${w+1} · ${ddmm(sem.dias[0])} a ${ddmm(sem.dias[6])}</h3>
-      <button class="nao-imprime ${pro?'':'trancado'}" onclick="baixarImagem(${w})">🖼️ Baixar imagem${cad}</button></div>
-      ${tabelaSemana(esc, w, true)}</div>`;
+    html += `<div class="card semana"><div class="sem-topo"><div><h3>Semana ${w+1}</h3><small>${safe(ed.empresa.nome || 'Escala')} · ${ddmm(sem.dias[0])} a ${ddmm(sem.dias[6])}</small></div>
+      <div class="botoes nao-imprime" style="margin:0">
+        <button class="${pro?'suave':''} peq" onclick="baixarImagem(${w})">🖼️ ${ehCelular() ? 'Enviar imagem' : 'Baixar imagem'}${cad}</button>
+      </div></div>
+      <div class="vista-tabela">${tabelaSemana(esc, w, true)}</div>
+      <div class="vista-dias">${diasSemana(esc, w, true)}</div>
+      <p class="dica nao-imprime">Toque em um dia de alguém para trocar entre trabalho e folga.</p></div>`;
   });
+  html += `<div class="botoes nao-imprime">
+    <button class="${pro?'':''}" onclick="copiarWhats()">💬 Texto pro WhatsApp${cad}</button>
+    <button onclick="imprimir()">🖨️ Imprimir / PDF${cad}</button></div>`;
   if (!pro){
-    // Prévia borrada das próximas semanas (não mostra dado real: é a semana 1 desfocada)
-    html += `<div class="card bloqueado nao-imprime"><div class="sem-topo"><h3>Semanas 2, 3 e 4</h3></div>
-      ${tabelaSemana(esc, 0, false)}
+    html += `<div class="card bloqueado nao-imprime" style="margin-top:14px"><div class="borrado"><h3>Semanas 2, 3 e 4</h3><div class="vista-tabela">${tabelaSemana(esc, 0, false)}</div><div class="vista-dias">${diasSemana(esc, 0, false)}</div></div>
       <div class="sobre"><span class="tag-pro">PRO</span><h3>Gere o mês inteiro de uma vez</h3>
-      <p>Com o Pro você gera até ${MAX_SEMANAS} semanas com rodízio de domingo, sorteia de novo quando quiser e baixa a escala em imagem ou PDF pro grupo da equipe.</p>
+      <p>Até ${MAX_SEMANAS} semanas com rodízio de domingo, sorteios ilimitados e a escala em imagem pro grupo da equipe.</p>
       <button class="primario grande" onclick="abrirModalPro()">Quero o Pro · ${reais(CONFIG.PRECO_PRO)}/mês</button></div></div>`;
   }
   $('#aba-escala').innerHTML = html;

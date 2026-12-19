@@ -1,0 +1,14 @@
+{
+  "name": "EscalaPronta",
+  "short_name": "EscalaPronta",
+  "description": "Escala de trabalho da sua equipe pronta em 1 minuto",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f2",
+  "theme_color": "#1c1917",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
