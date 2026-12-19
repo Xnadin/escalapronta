@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EscalaPronta — Escala da equipe pronta em 1 minuto</title>
+<meta name="description" content="Monte a escala de trabalho do seu comércio em minutos, com a regra 5x2, o limite de 42h e o rodízio de domingo já conferidos.">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="faixa-demo" hidden>🧪 Modo demonstração: login e pagamento são simulados e os dados ficam só neste computador.</div>
+
+<!-- ============ LOGIN ============ -->
+<section id="tela-login" hidden>
+  <div class="login-grade">
+    <div class="login-pitch">
+      <div class="marca"><span class="logo">EP</span><b>EscalaPronta</b></div>
+      <h1>A escala da sua equipe pronta em 1 minuto.</h1>
+      <p>Cadastre os funcionários e os setores uma vez. O EscalaPronta sorteia as folgas e confere as regras pra você.</p>
+      <ul>
+        <li>✓ Escala 5x2 com 2 folgas por semana</li>
+        <li>✓ Limite de 42h semanais conferido</li>
+        <li>✓ Rodízio de folga no domingo</li>
+        <li>✓ Nenhum setor fica descoberto</li>
+        <li>✓ Imagem pronta pro grupo do WhatsApp</li>
+      </ul>
+      <p class="selo">Grátis para testar: gere 1 semana sem pagar nada.</p>
+    </div>
+    <form id="form-login" class="card login-form" onsubmit="enviarLogin(event)">
+      <div class="login-abas">
+        <button type="button" id="aba-entrar" class="ativa" onclick="modoLogin('entrar')">Entrar</button>
+        <button type="button" id="aba-criar" onclick="modoLogin('criar')">Criar conta grátis</button>
+      </div>
+      <label>E-mail<input id="lg-email" type="email" autocomplete="email" required placeholder="voce@email.com"></label>
+      <label>Senha<input id="lg-senha" type="password" autocomplete="current-password" required minlength="6" placeholder="mínimo 6 caracteres"></label>
+      <button class="primario grande" id="lg-botao" type="submit">Entrar</button>
+      <button type="button" class="link" id="lg-esqueci" onclick="esqueciSenha()">Esqueci minha senha</button>
+      <p id="lg-msg" class="msg"></p>
+    </form>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="tela-app" hidden>
+  <header class="topo">
+    <div class="marca"><span class="logo">EP</span><div><h1>EscalaPronta</h1><small id="nome-empresa-topo"></small></div></div>
+    <nav id="abas">
+      <button data-aba="empresa">1. Empresa</button>
+      <button data-aba="setores">2. Setores e turnos</button>
+      <button data-aba="funcionarios">3. Funcionários</button>
+      <button data-aba="escala">4. Escala</button>
+    </nav>
+    <div class="conta">
+      <span id="chip-plano"></span>
+      <button id="btn-assinar" class="primario peq" onclick="abrirModalPro()">⭐ Seja Pro</button>
+      <button class="peq escuro" onclick="sair()" id="btn-sair">Sair</button>
+    </div>
+  </header>
+  <main>
+    <section id="aba-empresa" class="aba"></section>
+    <section id="aba-setores" class="aba"></section>
+    <section id="aba-funcionarios" class="aba"></section>
+    <section id="aba-escala" class="aba"></section>
+  </main>
+</section>
+
+<!-- ============ MODAL PRO ============ -->
+<div id="modal-pro" class="modal" hidden onclick="if(event.target===this)fecharModalPro()">
+  <div class="modal-caixa">
+    <button class="fechar" onclick="fecharModalPro()" aria-label="Fechar">×</button>
+    <span class="tag-pro">PRO</span>
+    <h2>A escala do mês inteiro, sem dor de cabeça</h2>
+    <p class="motivo" id="pro-motivo"></p>
+    <div class="preco"><span id="pro-preco"></span><small>/mês</small></div>
+    <ul class="beneficios">
+      <li>Gere até 6 semanas de uma vez</li>
+      <li>Sorteie de novo quantas vezes quiser</li>
+      <li>Baixe imagem e PDF pro grupo da equipe</li>
+      <li>Texto pronto pra colar no WhatsApp</li>
+      <li>Funcionários e setores salvos na sua conta</li>
+    </ul>
+    <button class="primario grande" id="btn-pagar" onclick="assinar()">Assinar com Pix ou cartão</button>
+    <p class="dica centro">Pagamento seguro pelo Mercado Pago. Libera <span id="pro-dias"></span> dias de Pro. Sem fidelidade: você renova só se quiser.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
