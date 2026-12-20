@@ -142,6 +142,11 @@ function modoLogin(m){
   $('#lg-esqueci').hidden = m !== 'entrar';
   msgLogin('');
 }
+function irCadastro(m){
+  modoLogin(m);
+  const f = $('#form-login'); f.scrollIntoView({behavior:'smooth', block:'center'});
+  setTimeout(() => $('#lg-email').focus({preventScroll:true}), 450);
+}
 function msgLogin(t, tipo = 'erro'){ const m = $('#lg-msg'); m.textContent = t; m.className = 'msg ' + tipo; }
 async function enviarLogin(ev){
   ev.preventDefault();
@@ -171,6 +176,7 @@ async function iniciar(){
   $('#faixa-demo').hidden = !ehDemo;
   $('#pro-preco').textContent = reais(CONFIG.PRECO_PRO);
   $('#pro-dias').textContent = CONFIG.DIAS_PRO;
+  document.querySelectorAll('.preco-pro').forEach(e => e.textContent = reais(CONFIG.PRECO_PRO));
   if (!ehDemo && !sb){ document.body.innerHTML = '<p style="padding:30px">Não consegui carregar o sistema de login. Confira sua internet e recarregue a página.</p>'; return; }
   if (sb){
     sb.auth.onAuthStateChange(async (evento) => {
@@ -182,7 +188,7 @@ async function iniciar(){
   }
   const s = await api.sessao().catch(() => null);
   if (s){ state.usuario = s; await abrirApp(); }
-  else { $('#tela-login').hidden = false; modoLogin(new URLSearchParams(location.search).has('criar') ? 'criar' : 'entrar'); }
+  else { $('#tela-login').hidden = false; modoLogin(new URLSearchParams(location.search).has('entrar') ? 'entrar' : 'criar'); }
 }
 async function abrirApp(){
   $('#tela-login').hidden = true; $('#tela-app').hidden = false;

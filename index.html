@@ -18,19 +18,19 @@
 <div id="faixa-demo" hidden>🧪 Modo demonstração: login e pagamento simulados, dados só neste aparelho.</div>
 
 <!-- ============ LOGIN ============ -->
-<section id="tela-login" hidden>
-  <div class="login-grade">
-    <div class="login-pitch">
-      <div class="marca"><span class="logo">EP</span><b>EscalaPronta</b></div>
-      <h1>A escala da sua equipe pronta em 1 minuto.</h1>
-      <p>Cadastre a equipe uma vez. O EscalaPronta sorteia as folgas e confere as regras pra você.</p>
-      <ul>
-        <li>Escala 5x2 com 2 folgas por semana</li>
-        <li>Limite de 42h semanais conferido</li>
-        <li>Rodízio de folga no domingo</li>
-        <li>Nenhum setor fica descoberto</li>
-        <li>Imagem pronta pro grupo do WhatsApp</li>
-      </ul>
+<section id="tela-login" hidden class="lp">
+  <header class="lp-topo">
+    <div class="marca"><span class="logo">EP</span><b>EscalaPronta</b></div>
+    <button class="peq" onclick="irCadastro('entrar')">Entrar</button>
+  </header>
+
+  <div class="lp-hero">
+    <div class="lp-hero-txt">
+      <span class="lp-tag">⚡ Fim da escala 6x1 · nova regra 5x2</span>
+      <h1>A escala da sua equipe <em>pronta em 1 minuto</em>, já na regra nova.</h1>
+      <p class="lp-sub">Chega de caderno, planilha e briga por folga. Você cadastra a equipe uma vez e o EscalaPronta monta a semana: 2 folgas pra cada um, rodízio de domingo e nenhum setor descoberto.</p>
+      <button class="primario grande lp-cta" onclick="irCadastro('criar')">Testar 1 semana grátis →</button>
+      <p class="lp-mini">Sem cartão de crédito · Funciona no celular · Pronto em 1 minuto</p>
     </div>
     <form id="form-login" class="card login-form" onsubmit="enviarLogin(event)">
       <p class="selo">🎁 Grátis para testar: gere 1 semana sem pagar nada.</p>
@@ -45,6 +45,84 @@
       <p id="lg-msg" class="msg"></p>
     </form>
   </div>
+
+  <div class="lp-print">
+    <img src="lp-escala.jpg" alt="Exemplo de escala semanal gerada pelo EscalaPronta, com folgas destacadas" width="1400" height="836">
+    <p>Exemplo de escala gerada em 1 minuto: cada um com 2 folgas, domingo em rodízio e horas conferidas.</p>
+  </div>
+
+  <section class="lp-sec">
+    <h2>Montar escala virou dor de cabeça?</h2>
+    <p class="lp-lead">Com o fim da 6x1, a escala ficou bem mais difícil de fechar na mão.</p>
+    <div class="lp-dores">
+      <div><b>😩 2 folgas por semana</b>Pra cada funcionário, sem deixar o balcão vazio.</div>
+      <div><b>📅 Domingo em rodízio</b>Ninguém pode ficar semanas sem folgar no domingo.</div>
+      <div><b>⏱️ Limite de horas</b>Passou do limite semanal, vira hora extra e risco trabalhista.</div>
+      <div><b>🗣️ Reclamação da equipe</b>"Por que eu sempre folgo na terça?" O sorteio justo acaba com isso.</div>
+    </div>
+  </section>
+
+  <section class="lp-sec lp-como">
+    <div>
+      <h2>Como funciona</h2>
+      <ol class="lp-passos">
+        <li><b>Cadastre os setores e turnos</b>Caixa, balcão, cozinha, estoque... e quantas pessoas precisa em cada um.</li>
+        <li><b>Adicione a equipe</b>Nome, setor e, se quiser, a folga preferida de cada um.</li>
+        <li><b>Toque em gerar</b>Em segundos sai a escala da semana conferida, pronta pra mandar no grupo.</li>
+      </ol>
+      <button class="primario grande lp-cta" onclick="irCadastro('criar')">Quero montar a minha →</button>
+    </div>
+    <img class="lp-cel" src="lp-celular.jpg" alt="EscalaPronta aberto no celular mostrando a escala da semana" width="520" height="1000">
+  </section>
+
+  <section class="lp-sec">
+    <h2>Tudo que a sua escala precisa</h2>
+    <ul class="lp-benef">
+      <li><b>Regra 5x2 automática</b>2 folgas por semana pra cada funcionário.</li>
+      <li><b>Rodízio de domingo</b>Quem folgou menos no domingo, folga primeiro.</li>
+      <li><b>Setores sempre cobertos</b>Avisa na hora se faltar gente em algum turno.</li>
+      <li><b>Horas conferidas</b>Ninguém passa do limite semanal nem diário.</li>
+      <li><b>Escala fixa ou variada</b>Repete a mesma toda semana ou sorteia de novo.</li>
+      <li><b>Pronta pro WhatsApp</b>Manda a escala em imagem pro grupo da equipe.</li>
+    </ul>
+  </section>
+
+  <section class="lp-sec" id="lp-precos">
+    <h2>Preço simples</h2>
+    <div class="lp-planos">
+      <div class="lp-plano">
+        <h3>Grátis</h3>
+        <div class="lp-valor">R$ 0</div>
+        <ul><li>1 semana de escala completa</li><li>Todas as regras conferidas</li><li>Sem cartão de crédito</li></ul>
+        <button class="lp-cta" onclick="irCadastro('criar')">Começar grátis</button>
+      </div>
+      <div class="lp-plano destaque">
+        <span class="lp-pop">Recomendado</span>
+        <h3>Pro</h3>
+        <div class="lp-valor"><span class="preco-pro">R$ 24,90</span><small>/mês</small></div>
+        <ul><li>Até 6 semanas de uma vez</li><li>Sorteios ilimitados</li><li>Imagem pro WhatsApp e PDF</li><li>Pix ou cartão, sem fidelidade</li></ul>
+        <button class="primario lp-cta" onclick="irCadastro('criar')">Testar grátis e depois assinar</button>
+      </div>
+    </div>
+    <p class="lp-lead centro">Menos de R$ 1 por dia pra nunca mais perder tempo montando escala.</p>
+  </section>
+
+  <section class="lp-sec lp-faq">
+    <h2>Perguntas frequentes</h2>
+    <details><summary>Preciso instalar alguma coisa?</summary><p>Não. É um site: funciona no navegador do celular ou do computador. Se quiser, dá pra adicionar à tela inicial do celular.</p></details>
+    <details><summary>Serve pro meu tipo de negócio?</summary><p>Serve pra qualquer comércio com equipe em turnos: padaria, mercado, restaurante, farmácia, posto, loja, hotel, academia...</p></details>
+    <details><summary>A semana grátis tem pegadinha?</summary><p>Não. Você cria a conta, monta e vê a escala de 1 semana completa sem pagar nada e sem cadastrar cartão.</p></details>
+    <details><summary>Como funciona o pagamento?</summary><p>Pelo Mercado Pago, com Pix ou cartão. Cada pagamento libera 30 dias de Pro. Não tem fidelidade: você renova só se quiser.</p></details>
+    <details><summary>Dá pra mudar a escala depois de gerada?</summary><p>Sim. É só tocar no dia de alguém pra trocar entre trabalho e folga, e o site confere as regras de novo.</p></details>
+  </section>
+
+  <section class="lp-final">
+    <h2>Sua próxima escala pode ficar pronta hoje.</h2>
+    <p>Teste 1 semana grátis. Leva 1 minuto.</p>
+    <button class="primario grande lp-cta" onclick="irCadastro('criar')">Criar minha conta grátis →</button>
+  </section>
+
+  <footer class="lp-rodape">EscalaPronta · Escala de trabalho simples pra pequenos e médios comércios</footer>
 </section>
 
 <!-- ============ APP ============ -->
